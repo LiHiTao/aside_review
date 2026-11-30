@@ -36,7 +36,7 @@ class IconAuditTests(unittest.TestCase):
     def finding(self):
         report = Auditor(self.root).run().report()
         self.assertEqual(report["schema_version"], "2.0")
-        self.assertEqual(len(report["findings"]), 21)
+        self.assertEqual(len(report["findings"]), 22)
         return next(item for item in report["findings"] if item["id"] == "IOS-003")
 
     def test_explicit_primary_icon_and_top_five(self):

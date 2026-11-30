@@ -23,6 +23,9 @@ EXCLUDED_DIRS = {
 _SWIFT_STRING = re.compile(r'(#*)("""|")')
 _C_STRING = re.compile(r"()(\"|')")
 _CPP_RAW = re.compile(r'(?:u8|u|U|L)?R"([^ ()\\\t\r\n]{0,16})\(')
+_SWIFT_SPECIAL = re.compile(r'[/#"]')
+_SWIFT_INTERPOLATION_SPECIAL = re.compile(r'[/#"()]')
+_C_SPECIAL = re.compile(r'''[/"']|(?:u8|u|U|L)?R"''')
 
 
 class LexicalError(ValueError):
@@ -64,7 +67,12 @@ def mask_source_comments(text: str, suffix: str, *,
 
     def code(pos: int, interpolation: bool = False) -> int:
         parentheses = 1 if interpolation else 0
+        special = _SWIFT_INTERPOLATION_SPECIAL if interpolation else _SWIFT_SPECIAL if swift else _C_SPECIAL
         while pos < length:
+            candidate = special.search(text, pos)
+            if candidate is None:
+                break
+            pos = candidate.start()
             start = pos
             if text.startswith("//", pos):
                 end = text.find("\n", pos)

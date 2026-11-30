@@ -25,6 +25,7 @@ try:
     from .restore_detection import detect_restore
     from .launch_membership import evaluate_membership
     from .code_lines import audit_code_lines, audit_source_file_count
+    from .source_similarity import audit_source_similarity
     from .unused_code import audit_unused_code
     from .product_context import identity_fields
     from .product_references import ProductReferences, field_expression
@@ -37,6 +38,7 @@ except ImportError:
     from restore_detection import detect_restore
     from launch_membership import evaluate_membership
     from code_lines import audit_code_lines, audit_source_file_count
+    from source_similarity import audit_source_similarity
     from unused_code import audit_unused_code
     from product_context import identity_fields
     from product_references import ProductReferences, field_expression
@@ -244,6 +246,7 @@ RULE_ORDER = (
     "CODE-001",
     "CODE-002",
     "CODE-003",
+    "CODE-004",
     "IAP-SUMMARY",
     "AB-001",
     "IAP-009",
@@ -268,6 +271,7 @@ RULE_TITLES = {
     "CODE-001": "A 面有效代码行数",
     "CODE-002": "疑似无用代码与批量展开",
     "CODE-003": "A 面源码文件数",
+    "CODE-004": "A 面源码重复度",
     "IAP-SUMMARY": "内购项统一检查",
     "AB-001": "A 面通知代理",
     "IAP-009": "恢复购买入口",
@@ -585,8 +589,9 @@ def unique_evidence(items: Iterable[Mapping[str, Any]], limit: int = 20) -> list
 
 
 class Auditor:
-    def __init__(self, root: Path, policy: Mapping[str, Any] | None = None):
+    def __init__(self, root: Path, policy: Mapping[str, Any] | None = None, *, compare_gitlab: bool = False):
         self.source_scan_incomplete = False
+        self.compare_gitlab = compare_gitlab
         self.root = root.resolve()
         self.policy = dict(DEFAULT_POLICY)
         if policy:
@@ -861,6 +866,7 @@ class Auditor:
         enrollment_allowed = all(
             finding["status"] not in {"FAIL", "NOT_VERIFIABLE"}
             for finding in self._normalised_findings() if finding["id"] != "IOS-003"
+            and (self.compare_gitlab or finding["id"] != "CODE-004")
         )
         icon_finding = audit_app_icons(
             self.root, self.all_texts, IGNORED_DIRS | set(self.policy.get("ignored_paths", [])),
@@ -893,6 +899,14 @@ class Auditor:
         unused = audit_unused_code(self.root, self.policy, self.source_texts, self.all_texts,
                                    code_result=finding, scan_incomplete=self.source_scan_incomplete)
         file_count = audit_source_file_count(self.root, self.policy, code_result=finding)
+        if self.compare_gitlab:
+            similarity = audit_source_similarity(self.root, self.policy, finding)
+            self.add(similarity.pop("id"), **similarity)
+        else:
+            self.add("CODE-004", "NOT_VERIFIABLE", "medium", RULE_TITLES["CODE-004"],
+                     expected="与任一参考分支的有效源码重复率不超过 10%",
+                     actual="未启用 GitLab 源码比对",
+                     manual_check="传入 --compare-gitlab，使用当前账号可读取的 GitLab 仓库重跑。")
         rule_id = finding.pop("id")
         self.add(rule_id=rule_id, **finding)
         self.add(rule_id=unused.pop("id"), **unused)
@@ -2032,6 +2046,7 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="只读检查 iOS A 面上架风险")
     parser.add_argument("project_root", type=Path)
     parser.add_argument("--config", type=Path, default=None, help="项目级策略 JSON")
+    parser.add_argument("--compare-gitlab", action="store_true", help="只读比对当前账号有权限的内部 GitLab 项目分支")
     parser.add_argument("--output-dir", type=Path, default=None, help="报告目录；默认使用系统临时目录")
     parser.add_argument("--format", choices=("markdown", "json", "pdf", "both", "all"), default="pdf")
     parser.add_argument("--allow-project-output", action="store_true", help="明确允许把报告写入项目目录")
@@ -2062,7 +2077,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     try:
         policy = load_policy(args.config.expanduser().resolve() if args.config else None)
-        auditor = Auditor(root, policy).run()
+        auditor = Auditor(root, policy, compare_gitlab=args.compare_gitlab).run()
     except ValueError as error:
         print(str(error), file=sys.stderr)
         return 2
@@ -2108,7 +2123,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     print("汇总：" + ", ".join(f"{key}={value}" for key, value in report["summary"].items()))
     for path in written:
         print(f"报告：{path}")
-    if report["summary"].get("FAIL", 0) or (args.fail_on_not_verifiable and report["summary"].get("NOT_VERIFIABLE", 0)):
+    incomplete = any(
+        finding["status"] == "NOT_VERIFIABLE" and (args.compare_gitlab or finding["id"] != "CODE-004")
+        for finding in report["findings"]
+    )
+    if report["summary"].get("FAIL", 0) or (args.fail_on_not_verifiable and incomplete):
         return 1
     return 0
 
