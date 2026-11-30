@@ -2,7 +2,7 @@
 
 iOS A 面审核技能
 
-版本 **1.2.7**。对 iOS 项目执行只读上架风险检查，默认生成中文 A4 PDF。技能目录名为 `ios-aside-review`，GitHub 仓库名为 `aside_review`。
+版本 **1.2.8**。对 iOS 项目执行只读上架风险检查，默认生成中文 A4 PDF。技能目录名为 `ios-aside-review`，GitHub 仓库名为 `aside_review`。
 
 ## 安装
 
@@ -41,7 +41,7 @@ python3 ~/.codex/skills/ios-aside-review/scripts/audit_ios_a_side.py /path/to/io
 - 麦克风必须配置合格的 NSMicrophoneUsageDescription，缺失时权限配置和用途文案均失败。ATT 未使用且未配置时通过。
 - 疑似无用代码与批量展开：Swift 私有函数候选达到 10% 且 300 行提醒，达到 20% 且 1000 行高优先级提醒。连续至少 100 次逐条追加静态数据独立提醒，并报告展开行数与扣除后的参考行数。
 - A 面源码文件数必须严格超过 20：20 个失败，21 个通过；沿用 A 面范围，空文件、纯注释和非源码不计入。
-- A 面源码重复度使用 `--compare-gitlab` 启用，从五个内部 GitLab 仓库中比对当前账号有权限读取的仓库。报告列出比对范围和跳过的仓库。排除第三方库后，任一参考分支覆盖待审源码超过 10% 即失败。需要 Git 2.45 或更新版本及 GitLab SSH 读取权限。首次建立参考源码缓存，后续增量更新。
+- A 面源码重复度默认执行，从五个内部 GitLab 仓库中比对当前账号有权限读取的仓库。使用 `--no-compare-gitlab` 可跳过本次比对，原 `--compare-gitlab` 参数仍可用。报告列出比对范围和跳过的仓库。排除第三方库后，任一参考分支覆盖待审源码超过 10% 即失败。需要 Git 2.45 或更新版本及 GitLab SSH 读取权限。首次建立参考源码缓存，后续增量更新。
 - A 面有效源码必须严格超过 5000 行，排除空行和纯注释；默认直接统计传入工程，`a_side_source_paths` 缺省或 `[]` 均使用根目录，具体口径见 SKILL.md。
 - Restore 按实际代码/操作入口检查，协议中“不提供恢复购买”的说明不会因关键词误报。
 - LaunchScreen 支持新版 Xcode 文件夹同步，核对对应 target、同步目录与排除名单。
@@ -54,7 +54,7 @@ python3 ~/.codex/skills/ios-aside-review/scripts/audit_ios_a_side.py /path/to/io
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 ```
 
-测试使用模拟 GitHub 和图标 API 响应，不依赖公网，也不会修改已安装技能。开发者更新 `VERSION` 和发布说明后提交，再创建与版本相同的标签（例如 `v1.2.7`）。发布工作流会运行测试、核对标签与 VERSION，并创建带安装 ZIP 的正式 GitHub Release。只有 Release 发布成功后，使用者才会收到更新。
+测试使用模拟 GitHub 和图标 API 响应，不依赖公网，也不会修改已安装技能。开发者更新 `VERSION` 和发布说明后提交，再创建与版本相同的标签（例如 `v1.2.8`）。发布工作流会运行测试、核对标签与 VERSION，并创建带安装 ZIP 的正式 GitHub Release。只有 Release 发布成功后，使用者才会收到更新。
 
 首个发布标签为 `v1.0.0`。不要复用或移动已经发布的版本标签。
 

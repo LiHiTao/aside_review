@@ -905,8 +905,8 @@ class Auditor:
         else:
             self.add("CODE-004", "NOT_VERIFIABLE", "medium", RULE_TITLES["CODE-004"],
                      expected="与任一参考分支的有效源码重复率不超过 10%",
-                     actual="未启用 GitLab 源码比对",
-                     manual_check="传入 --compare-gitlab，使用当前账号可读取的 GitLab 仓库重跑。")
+                     actual="本次审计已关闭 GitLab 源码比对",
+                     manual_check="按默认参数重跑，使用当前账号可读取的 GitLab 仓库比对。")
         rule_id = finding.pop("id")
         self.add(rule_id=rule_id, **finding)
         self.add(rule_id=unused.pop("id"), **unused)
@@ -2046,7 +2046,10 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="只读检查 iOS A 面上架风险")
     parser.add_argument("project_root", type=Path)
     parser.add_argument("--config", type=Path, default=None, help="项目级策略 JSON")
-    parser.add_argument("--compare-gitlab", action="store_true", help="只读比对当前账号有权限的内部 GitLab 项目分支")
+    gitlab = parser.add_mutually_exclusive_group()
+    gitlab.add_argument("--compare-gitlab", action="store_true", help="只读比对当前账号有权限的 GitLab 项目分支（默认）")
+    gitlab.add_argument("--no-compare-gitlab", dest="compare_gitlab", action="store_false", help="本次跳过 GitLab 源码比对")
+    parser.set_defaults(compare_gitlab=True)
     parser.add_argument("--output-dir", type=Path, default=None, help="报告目录；默认使用系统临时目录")
     parser.add_argument("--format", choices=("markdown", "json", "pdf", "both", "all"), default="pdf")
     parser.add_argument("--allow-project-output", action="store_true", help="明确允许把报告写入项目目录")

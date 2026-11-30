@@ -1,15 +1,18 @@
+import io
+import json
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.audit_ios_a_side import Auditor
+from scripts.audit_ios_a_side import main
 from scripts.code_lines import audit_code_lines
-from scripts.source_similarity import audit_source_similarity, git, target_branch
+from scripts.source_similarity import GIT_OPTIONS, audit_source_similarity, git, target_branch
 
 
 def program(prefix, count):
@@ -23,6 +26,10 @@ class SourceSimilarityTests(unittest.TestCase):
         self.base = Path(temp.name)
         self.root = self.base / "target"
         self.root.mkdir()
+        # Keep background Git maintenance from racing temporary fixture cleanup.
+        git_options = patch("scripts.source_similarity.GIT_OPTIONS", (*GIT_OPTIONS, "-c", "maintenance.auto=false"))
+        git_options.start()
+        self.addCleanup(git_options.stop)
         (self.root / "Screen.swift").write_text(program("target", 50), encoding="utf-8")
         (self.root / "Pods").mkdir()
         (self.root / "Pods" / "SDK.swift").write_text(program("library", 100), encoding="utf-8")
@@ -136,15 +143,30 @@ class SourceSimilarityTests(unittest.TestCase):
         self.assertEqual(finding["status"], "PASS")
         self.assertIn("跳过自身 1 个", finding["actual"])
 
-    def test_default_audit_does_not_fetch_private_repositories(self):
-        with patch("scripts.audit_ios_a_side.audit_source_similarity") as similarity:
-            offline = Auditor(self.root)
-            offline.discover()
-            offline.check_code_lines()
-            similarity.assert_not_called()
-        finding = next(row for row in offline.report()["findings"] if row["id"] == "CODE-004")
-        self.assertEqual(finding["status"], "NOT_VERIFIABLE")
-        self.assertIn("未启用", finding["actual"])
+    def test_cli_runs_gitlab_comparison_by_default_and_honors_override(self):
+        self.commit("Feature.swift", program("target", 5))
+        output = self.base / "report"
+        args = [str(self.root), "--format", "json", "--output-dir", str(output)]
+
+        def compare(root, policy, code_result):
+            return audit_source_similarity(root, policy, code_result, cache_dir=self.base / "cache")
+
+        with patch("scripts.audit_ios_a_side.ensure_latest", return_value=False), redirect_stdout(io.StringIO()):
+            for flags, expected in (([], "PASS"), (["--compare-gitlab"], "PASS"),
+                                    (["--no-compare-gitlab"], "NOT_VERIFIABLE")):
+                with self.subTest(flags=flags), patch(
+                    "scripts.audit_ios_a_side.audit_source_similarity", side_effect=compare,
+                ) as similarity:
+                    self.assertEqual(main(args + flags), 1)  # Other rules fail on the minimal fixture.
+                    report = json.loads((output / "ios-aside-review.json").read_text(encoding="utf-8"))
+                    finding = next(row for row in report["findings"] if row["id"] == "CODE-004")
+                    self.assertEqual(finding["status"], expected)
+                    if expected == "PASS":
+                        similarity.assert_called_once()
+                        self.assertIn("10.00%（5/50 行）", finding["actual"])
+                    else:
+                        similarity.assert_not_called()
+                        self.assertIn("已关闭", finding["actual"])
 
 
 if __name__ == "__main__":
