@@ -32,6 +32,7 @@ try:
     from .legal_links import analyze_webview_usage
     from .storekit_usage import analyze_storekit_usage
     from .hidden_feature_risks import analyze_hidden_risks
+    from .review_report import ReviewInputs, product_finding, review_markdown
     from .icon_audit import audit_app_icons
 except ImportError:
     from update_skill import UpdateError, ensure_latest
@@ -45,6 +46,7 @@ except ImportError:
     from legal_links import analyze_webview_usage
     from storekit_usage import analyze_storekit_usage
     from hidden_feature_risks import analyze_hidden_risks
+    from review_report import ReviewInputs, product_finding, review_markdown
     from icon_audit import audit_app_icons
 
 
@@ -256,6 +258,7 @@ RULE_ORDER = (
     "ATT-002",
     "LEGAL-001",
     "REVIEW-001",
+    "REVIEW-002",
     "PRIV-001",
     "META-001",
     "META-002",
@@ -281,6 +284,7 @@ RULE_TITLES = {
     "ATT-002": "ATT 用途文案",
     "LEGAL-001": "WKWebView 使用（简化）",
     "REVIEW-001": "5.6 隐藏功能与展示真实性风险",
+    "REVIEW-002": "产品真实性与重复风险",
     "PRIV-001": "第三方 AI 数据共享",
     "META-001": "商店应用描述",
     "META-002": "免费与价格声明",
@@ -589,7 +593,9 @@ def unique_evidence(items: Iterable[Mapping[str, Any]], limit: int = 20) -> list
 
 
 class Auditor:
-    def __init__(self, root: Path, policy: Mapping[str, Any] | None = None, *, compare_gitlab: bool = False):
+    def __init__(self, root: Path, policy: Mapping[str, Any] | None = None, *,
+                 compare_gitlab: bool = False, review_inputs: ReviewInputs | None = None):
+        self.review_inputs = review_inputs or ReviewInputs()
         self.source_scan_incomplete = False
         self.compare_gitlab = compare_gitlab
         self.root = root.resolve()
@@ -686,8 +692,9 @@ class Auditor:
 
     def discover(self) -> None:
         ignored = set(IGNORED_DIRS) | {str(item) for item in self.policy.get("ignored_paths", [])}
+        supplemental = set(self.review_inputs.supplemental_files())
         for path in sorted(self.root.rglob("*")):
-            if not path.is_file():
+            if not path.is_file() or path in supplemental or (supplemental and path.is_symlink() and path.resolve() in supplemental):
                 continue
             if any(part in ignored for part in path.relative_to(self.root).parts):
                 continue
@@ -859,13 +866,15 @@ class Auditor:
         self.check_permissions()
         self.check_legal_links()
         self.check_hidden_risks()
+        self.check_product_review()
         self.check_ai_and_metadata()
         self.check_privacy_manifest()
         self.check_sensitive_terms()
         self.check_launch_and_name()
         enrollment_allowed = all(
             finding["status"] not in {"FAIL", "NOT_VERIFIABLE"}
-            for finding in self._normalised_findings() if finding["id"] != "IOS-003"
+            # Optional product references do not change the pre-1.3 enrollment criteria.
+            for finding in self._normalised_findings() if finding["id"] not in {"IOS-003", "REVIEW-002"}
             and (self.compare_gitlab or finding["id"] != "CODE-004")
         )
         icon_finding = audit_app_icons(
@@ -893,6 +902,10 @@ class Auditor:
                                       scan_incomplete=self.source_scan_incomplete)
         self.add("REVIEW-001", title="5.6 隐藏功能与展示真实性风险",
                  expected="功能与展示结果透明、准确；不通过隐藏条件规避审核", **result)
+
+    def check_product_review(self) -> None:
+        ignored = IGNORED_DIRS | set(self.policy.get("ignored_paths", []))
+        self.findings.append(product_finding(self.root, self.review_inputs, ignored))
 
     def check_code_lines(self) -> None:
         finding = audit_code_lines(self.root, self.policy)
@@ -1738,7 +1751,8 @@ class Auditor:
                         missing.append(f"{self.rel(path)} {pointer}.description_file")
                         continue
                     target = (path.parent / value).resolve()
-                    if excluded.search(self.rel(target)):
+                    if (not target.is_relative_to(self.root) or target in self.review_inputs.supplemental_files()
+                            or excluded.search(self.rel(target))):
                         missing.append(f"{self.rel(path)}：描述引用指向非应用描述文件")
                         continue
                     try:
@@ -2032,6 +2046,8 @@ def markdown_report(report: Mapping[str, Any]) -> str:
                     f"  - {status_labels.get(detail['status'], detail['status'])} · "
                     f"`{detail.get('id', finding['id'])}` · {detail['label']}：{detail['actual']}"
                 )
+        if finding["id"] == "REVIEW-002" and finding.get("details"):
+            lines.extend(review_markdown(finding))
         if finding.get("evidence"):
             lines.append("- 证据：")
             for evidence in finding["evidence"]:
@@ -2050,6 +2066,11 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     gitlab.add_argument("--compare-gitlab", action="store_true", help="只读比对当前账号有权限的 GitLab 项目分支（默认）")
     gitlab.add_argument("--no-compare-gitlab", dest="compare_gitlab", action="store_false", help="本次跳过 GitLab 源码比对")
     parser.set_defaults(compare_gitlab=True)
+    review = parser.add_argument_group("产品真实性与重复风险（REVIEW-002，可选补充材料）")
+    review.add_argument("--peer", action="append", default=[], type=Path, help="其他本地工程目录，可重复指定")
+    review.add_argument("--listing", action="append", default=[], type=Path, help="同类产品描述文本，可重复指定")
+    review.add_argument("--description", type=Path, help="本次送审描述，仅用于 REVIEW-002")
+    review.add_argument("--feedback", type=Path, help="脱敏审核反馈文本，仅提取条款及复测提示")
     parser.add_argument("--output-dir", type=Path, default=None, help="报告目录；默认使用系统临时目录")
     parser.add_argument("--format", choices=("markdown", "json", "pdf", "both", "all"), default="pdf")
     parser.add_argument("--allow-project-output", action="store_true", help="明确允许把报告写入项目目录")
@@ -2080,7 +2101,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     try:
         policy = load_policy(args.config.expanduser().resolve() if args.config else None)
-        auditor = Auditor(root, policy, compare_gitlab=args.compare_gitlab).run()
+        inputs = ReviewInputs.from_args(args, root)
+        auditor = Auditor(root, policy, compare_gitlab=args.compare_gitlab, review_inputs=inputs).run()
     except ValueError as error:
         print(str(error), file=sys.stderr)
         return 2

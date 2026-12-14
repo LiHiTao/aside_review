@@ -2,7 +2,7 @@
 
 iOS A 面审核技能
 
-版本 **1.2.8**。对 iOS 项目执行只读上架风险检查，默认生成中文 A4 PDF。技能目录名为 `ios-aside-review`，GitHub 仓库名为 `aside_review`。
+版本 **1.3.0**。对 iOS 项目执行只读上架风险检查，默认生成中文 A4 PDF。技能目录名为 `ios-aside-review`，GitHub 仓库名为 `aside_review`。
 
 ## 安装
 
@@ -28,6 +28,30 @@ python3 ~/.codex/skills/ios-aside-review/scripts/audit_ios_a_side.py /path/to/io
 
 更新保留旧目录备份以供恢复，失败回滚，不写入被审计项目。Git 仓库和 worktree 用于开发，不自动覆盖；请将发布文件复制为普通技能安装目录使用。
 
+## 产品真实性与重复风险（REVIEW-002）
+
+`REVIEW-002` 紧随 `REVIEW-001`，默认执行。完整清单为 23 项，schema 2.0 不变。三个子项共同形成一条结论。
+
+| 子项 | 检查重点 | 可选输入 |
+|---|---|---|
+| 5.6 | 对照页面承诺和实际调用，复核支付交付、加密导出、评价奖励和操作结果 | `--description` 指定本轮送审描述 |
+| 4.3(a) | 逐个对比工程的源码结构、界面文案、商店描述和素材 | `--peer` 指定本地对照工程，可重复传入 |
+| 4.3(b) | 核对品类、核心任务和用户可感知的差异 | `--listing` 指定同类产品的描述文本，每款一份，可重复传入 |
+
+以下示例同时提供本轮描述、两个对照工程、一份同类产品描述和一份脱敏审核反馈。
+
+```bash
+python3 scripts/audit_ios_a_side.py /path/to/App \
+  --peer /path/to/PeerA --peer /path/to/PeerB \
+  --listing /path/to/comparable-product.txt \
+  --description /path/to/submitted-description.txt \
+  --feedback /path/to/redacted-feedback.txt
+```
+
+对照工程与目标工程应为不同且互不包含的目录。请将报告写在这些工程外。送审描述、同类产品描述和审核反馈请使用不同的非空文本文件，每份不超过 4 MiB。
+
+本项默认只读目标工程。仅在用户指定时读取额外材料，不自动查找相邻工程、访问商店或向外部服务发送材料。`--feedback` 用于提示历史条款的复测方向。未提供对照仍可检查本地实现，证据不足时保留需复核状态。具体判定见 [规则参考](references/rules.md#产品真实性与重复风险review-002)。
+
 ## 审核规则
 
 完整规则见 [SKILL.md](SKILL.md) 与 [规则参考](references/rules.md)。其中：
@@ -45,7 +69,7 @@ python3 ~/.codex/skills/ios-aside-review/scripts/audit_ios_a_side.py /path/to/io
 - A 面有效源码必须严格超过 5000 行，排除空行和纯注释；默认直接统计传入工程，`a_side_source_paths` 缺省或 `[]` 均使用根目录，具体口径见 SKILL.md。
 - Restore 按实际代码/操作入口检查，协议中“不提供恢复购买”的说明不会因关键词误报。
 - LaunchScreen 支持新版 Xcode 文件夹同步，核对对应 target、同步目录与排除名单。
-- App 图标通过 `https://app-icon-audit.vercel.app` 只读比对共享 R2 图库，无需分享码。最高分高于 85% 为 FAIL。全工程没有 FAIL 或 NOT_VERIFIABLE 且全部主图标比对完整后，统一提交低于 85% 的新图标入库。同工程已入库图标不作为自身相似度参考。
+- App 图标通过 `https://app-icon-audit.vercel.app` 只读比对共享 R2 图库，无需分享码。最高分高于 85% 为 FAIL。除补充分析 REVIEW-002 和明确跳过的 CODE-004 外，其余检查没有 FAIL 或 NOT_VERIFIABLE 且全部主图标比对完整后，统一提交低于 85% 的新图标入库。同工程已入库图标不作为自身相似度参考。
 - 静态通过不代表购买、交易验证或真机布局已经通过，也不保证 Apple 审核结果。
 
 ## 开发与发布
@@ -54,7 +78,7 @@ python3 ~/.codex/skills/ios-aside-review/scripts/audit_ios_a_side.py /path/to/io
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 ```
 
-测试使用模拟 GitHub 和图标 API 响应，不依赖公网，也不会修改已安装技能。开发者更新 `VERSION` 和发布说明后提交，再创建与版本相同的标签（例如 `v1.2.8`）。发布工作流会运行测试、核对标签与 VERSION，并创建带安装 ZIP 的正式 GitHub Release。只有 Release 发布成功后，使用者才会收到更新。
+测试使用模拟 GitHub 和图标 API 响应，不依赖公网，也不会修改已安装技能。开发者更新 `VERSION` 和发布说明后提交，再创建与版本相同的标签（例如 `v1.3.0`）。发布工作流会运行测试、核对标签与 VERSION，并创建带安装 ZIP 的正式 GitHub Release。只有 Release 发布成功后，使用者才会收到更新。
 
 首个发布标签为 `v1.0.0`。不要复用或移动已经发布的版本标签。
 

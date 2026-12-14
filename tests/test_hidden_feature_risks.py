@@ -107,12 +107,12 @@ class HiddenRiskTests(unittest.TestCase):
             self.assertEqual(self.scan(source)['status'], 'PASS')
         self.assertEqual(self.scan('func normal() {}', incomplete=True)['status'], 'NOT_VERIFIABLE')
 
-    def test_integration_twenty_checks_and_schema(self):
+    def test_integration_rule_count_and_schema(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / 'App.swift').write_text('func boot() { if isReview { window.rootViewController = Tool() } }')
             report = Auditor(root).run().report()
-            self.assertEqual(len(RULE_ORDER), 22)
+            self.assertEqual(len(RULE_ORDER), 23)
             self.assertEqual(report['schema_version'], '2.0')
             finding = next(f for f in report['findings'] if f['id'] == 'REVIEW-001')
             self.assertEqual(finding['status'], 'WARN')
