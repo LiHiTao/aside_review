@@ -33,8 +33,8 @@ class LexicalError(ValueError):
 
 
 def mask_source_comments(text: str, suffix: str, *,
-                         swift_strings: dict[int, int] | None = None) -> str:
-    """Mask comments in normalized text, optionally recording outer Swift strings."""
+                         swift_strings: dict[int, int] | None = None, mask_literals: bool = False) -> str:
+    """Mask comments and optionally literals, preserving offsets and Swift interpolation code."""
     if "\x00" in text:
         raise LexicalError("源码含 NUL 字符")
     masked = list(text)
@@ -47,16 +47,22 @@ def mask_source_comments(text: str, suffix: str, *,
                 masked[pos] = " "
 
     def string(pos: int, hashes: str, quote: str) -> int:
+        literal_start = pos
         pos += len(hashes) + len(quote)
         closing = quote + hashes
         escape = "\\" + hashes
         while pos < length:
             if text.startswith(closing, pos):
+                if mask_literals:
+                    hide(literal_start, pos + len(closing))
                 return pos + len(closing)
             if text.startswith(escape, pos):
                 after = pos + len(escape)
                 if swift and after < length and text[after] == "(":
+                    if mask_literals:
+                        hide(literal_start, after)
                     pos = code(after + 1, interpolation=True)
+                    literal_start = pos
                 else:
                     pos = min(length, after + 1)
                 continue
@@ -107,6 +113,8 @@ def mask_source_comments(text: str, suffix: str, *,
                 if end < 0:
                     raise LexicalError("C++ raw 字符串未闭合")
                 pos = end + len(closing)
+                if mask_literals:
+                    hide(start, pos)
                 continue
             opening = _SWIFT_STRING.match(text, pos) if swift else _C_STRING.match(text, pos)
             # C++ digit separators are not character literals.

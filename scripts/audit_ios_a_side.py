@@ -25,6 +25,7 @@ try:
     from .restore_detection import detect_restore
     from .launch_membership import evaluate_membership
     from .code_lines import audit_code_lines, audit_source_file_count
+    from .crash_risks import audit_crash_risks
     from .source_similarity import audit_source_similarity
     from .unused_code import audit_unused_code
     from .product_context import identity_fields
@@ -39,6 +40,7 @@ except ImportError:
     from restore_detection import detect_restore
     from launch_membership import evaluate_membership
     from code_lines import audit_code_lines, audit_source_file_count
+    from crash_risks import audit_crash_risks
     from source_similarity import audit_source_similarity
     from unused_code import audit_unused_code
     from product_context import identity_fields
@@ -249,6 +251,7 @@ RULE_ORDER = (
     "CODE-002",
     "CODE-003",
     "CODE-004",
+    "CRASH-001",
     "IAP-SUMMARY",
     "AB-001",
     "IAP-009",
@@ -275,6 +278,7 @@ RULE_TITLES = {
     "CODE-002": "疑似无用代码与批量展开",
     "CODE-003": "A 面源码文件数",
     "CODE-004": "A 面源码重复度",
+    "CRASH-001": "闪退与主动退出风险",
     "IAP-SUMMARY": "内购项统一检查",
     "AB-001": "A 面通知代理",
     "IAP-009": "恢复购买入口",
@@ -912,6 +916,9 @@ class Auditor:
         unused = audit_unused_code(self.root, self.policy, self.source_texts, self.all_texts,
                                    code_result=finding, scan_incomplete=self.source_scan_incomplete)
         file_count = audit_source_file_count(self.root, self.policy, code_result=finding)
+        crash = audit_crash_risks(self.root, self.policy, code_result=finding,
+                                  sources=self.source_texts, all_texts=self.all_texts)
+        self.add(crash.pop("id"), **crash)
         if self.compare_gitlab:
             similarity = audit_source_similarity(self.root, self.policy, finding)
             self.add(similarity.pop("id"), **similarity)

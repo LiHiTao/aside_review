@@ -2,7 +2,7 @@
 
 iOS A 面审核技能
 
-版本 **1.3.0**。对 iOS 项目执行只读上架风险检查，默认生成中文 A4 PDF。技能目录名为 `ios-aside-review`，GitHub 仓库名为 `aside_review`。
+版本 **1.3.1**。对 iOS 项目执行只读上架风险检查，默认生成中文 A4 PDF。技能目录名为 `ios-aside-review`，GitHub 仓库名为 `aside_review`。
 
 ## 安装
 
@@ -28,9 +28,15 @@ python3 ~/.codex/skills/ios-aside-review/scripts/audit_ios_a_side.py /path/to/io
 
 更新保留旧目录备份以供恢复，失败回滚，不写入被审计项目。Git 仓库和 worktree 用于开发，不自动覆盖；请将发布文件复制为普通技能安装目录使用。
 
+## 闪退与主动退出风险（CRASH-001）
+
+默认在 `CODE-004` 后检查 A 面源码。弹窗按钮的回调调用 `exit(0)` 会被判为 `FAIL`。仅显示“Exit”或关闭弹窗不触发该规则。应让用户取消、重试或返回可继续操作的页面。
+
+`try!`、`as!`、强制解包等风险提示为 `WARN`，需结合实际输入和调用路径核实。检查只读源码，不接入崩溃监控 SDK，也不运行应用。具体判定见 [闪退与主动退出风险](references/rules.md#闪退与主动退出风险crash-001)。
+
 ## 产品真实性与重复风险（REVIEW-002）
 
-`REVIEW-002` 紧随 `REVIEW-001`，默认执行。完整清单为 23 项，schema 2.0 不变。三个子项共同形成一条结论。
+`REVIEW-002` 紧随 `REVIEW-001`，默认执行。完整清单为 24 项，schema 2.0 不变。三个子项共同形成一条结论。
 
 | 子项 | 检查重点 | 可选输入 |
 |---|---|---|
@@ -78,7 +84,7 @@ python3 scripts/audit_ios_a_side.py /path/to/App \
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 ```
 
-测试使用模拟 GitHub 和图标 API 响应，不依赖公网，也不会修改已安装技能。开发者更新 `VERSION` 和发布说明后提交，再创建与版本相同的标签（例如 `v1.3.0`）。发布工作流会运行测试、核对标签与 VERSION，并创建带安装 ZIP 的正式 GitHub Release。只有 Release 发布成功后，使用者才会收到更新。
+测试使用模拟 GitHub 和图标 API 响应，不依赖公网，也不会修改已安装技能。开发者更新 `VERSION` 和发布说明后提交，再创建与版本相同的标签（例如 `v1.3.1`）。发布工作流会运行测试、核对标签与 VERSION，并创建带安装 ZIP 的正式 GitHub Release。只有 Release 发布成功后，使用者才会收到更新。
 
 首个发布标签为 `v1.0.0`。不要复用或移动已经发布的版本标签。
 

@@ -23,7 +23,7 @@
 
 ## 疑似无用代码与批量展开（CODE-002）
 
-完整清单 23 项，schema 2.0。只读源码扫描，与 CODE-001 使用同一 A 面范围、默认排除规则及有效物理行定义。
+完整清单 24 项，schema 2.0。只读源码扫描，与 CODE-001 使用同一 A 面范围、默认排除规则及有效物理行定义。
 
 采用保守的静态候选规则：检测带明确函数体的 Swift private/fileprivate 函数是否缺少函数体之外的引用。自身递归不作为外部使用；其它位置的同名引用保留该候选，避免借用名字判断“确定无用”。代理、协议实现、override、动态调用、@objc/@IBAction/@IBOutlet、Objective-C 运行时相关实现不据此认定无用。源码字符串、selector、storyboard/配置中的明确名称引用可保留候选，注释不作为引用。
 
@@ -43,7 +43,7 @@
 
 ## A 面源码文件数（CODE-003）
 
-默认要求源码文件数严格大于 20：20 个 FAIL，21 个 PASS。作为独立顶层项，完整清单为 23 项，schema 2.0 不变。这是项目自定数量要求，不是 Apple 审核标准。
+默认要求源码文件数严格大于 20：20 个 FAIL，21 个 PASS。作为独立顶层项，完整清单为 24 项，schema 2.0 不变。这是项目自定数量要求，不是 Apple 审核标准。
 
 复用 CODE-001 的 A 面范围、源码扩展名及排除规则。只统计具有至少一行有效代码的源码文件；空文件、纯注释文件、图片、storyboard、配置、文档、测试、第三方、B 面及生成文件不计入。同一文件仅计一次，范围重叠不重复计算。
 
@@ -57,6 +57,21 @@
 
 PDF 显示有效源码文件数和要求；按需 JSON/Markdown 保留已计文件路径及有效行数。扫描保持只读，不生成文件凑数量。
 
+## 闪退与主动退出风险（CRASH-001）
+
+`CRASH-001` 是 `CODE-004` 后的独立顶层项，沿用 `CODE-001` 的源码范围、去重和排除规则。只读检查 Swift、Objective-C、Objective-C++、C 和 C++ 源码。本项不运行 App，不安装监控 SDK，不采集崩溃日志，不发起网络请求。
+
+| 判定 | 源码证据 | 复核方式 |
+|---|---|---|
+| `FAIL` | 明确调用 `exit`、`_exit`、`_Exit`、`quick_exit`、`abort`、`__builtin_trap`，或发现 `kill(getpid(), SIGKILL)`、`raise(SIGABRT)` 等终止当前进程的行为 | 核对触发入口，移除主动退出逻辑，提供取消、重试或返回安全页面的操作。 |
+| `WARN` | Swift 的 `fatalError`、`preconditionFailure`、`precondition(false)`、`try!`、`as!`、常见强制解包，或 Objective-C 显式抛异常 | 核对到达条件和异常处理。用空值、错误类型或操作失败等输入复测。 |
+| `NOT_VERIFIABLE` | 风险调用所在的编译条件无法确认、源码读取或解析不完整，或范围内没有可扫描源码 | 核实 Release 编译设置、源码范围及缺失文件，再重新扫描。 |
+| `PASS` | 完整扫描未发现已覆盖的风险模式 | 保留静态检查边界，仍需在对应构建中验证关键操作。 |
+
+检查忽略注释、字符串中的示例文本、常见函数声明和可区分的同名业务方法。Swift 字符串插值内的执行代码仍参与检查。强制解包会排除常见隐式可选类型声明、部分简单短路判空，以及格式明确的常量 HTTP(S) 地址和十进制数字构造。动态参数仍提示复核。仅当能确认 Release 不包含相关路径时，才排除调试分支。混合命中按 `FAIL > WARN > NOT_VERIFIABLE > PASS` 汇总。通过相对路径、行号和摘录定位风险，不能据此断定用户已经触发闪退。
+
+例如，`UIAlertAction` 的回调调用 `exit(0)` 时，即使用户点击了确认按钮，也会直接终止进程。按钮标题“Exit”、`.destructive` 样式或 `dismiss(animated: true)` 本身均不构成退出证据。Apple 的 [QA1561](https://developer.apple.com/library/archive/qa/qa1561/_index.html) 说明这种退出会让用户感觉应用崩溃。排查实际崩溃时，结合复现步骤和对应版本的符号化日志，参见 [Swift 运行时错误排查](https://developer.apple.com/documentation/xcode/addressing-crashes-from-swift-runtime-errors)。
+
 ## WKWebView 使用（简化）
 
 | ID | 检查 | 判定 |
@@ -65,11 +80,11 @@ PDF 显示有效源码文件数和要求；按需 JSON/Markdown 保留已计文�
 
 只检查工程中 WKWebView 的初始化/明确类型及对应 load/loadRequest、loadHTMLString、loadFileURL 调用，支持 Swift/SwiftUI 和 Objective-C。不识别按钮、标题、协议入口或导航，不要求代理、URL 字面量、挂载、方法可达性或完整控制流。工程任意页面的真实加载实现均可满足本项，包括未关联入口的方法；注释、字符串示例和其它类型的同名方法不作为证据。
 
-不检查两类协议分别接入、外部浏览器、Safari、多入口混用或网络部署。PASS 仅证明工程存在 WKWebView 加载实现，不证明协议已接入或方法实际执行。报告保留 23 项、schema 2.0 与 LEGAL-001，使用工程级证据，不输出虚构的两类协议入口。无 LEGAL-002 或协议网络请求记录；GitHub 自动版本检查独立保留。
+不检查两类协议分别接入、外部浏览器、Safari、多入口混用或网络部署。PASS 仅证明工程存在 WKWebView 加载实现，不证明协议已接入或方法实际执行。报告保留 24 项、schema 2.0 与 LEGAL-001，使用工程级证据，不输出虚构的两类协议入口。无 LEGAL-002 或协议网络请求记录；GitHub 自动版本检查独立保留。
 
 ## 5.6 隐藏功能与展示真实性风险（REVIEW-001）
 
-独立顶层项，完整清单 23 项，schema 2.0 不变。本项依据源码线索提示人工复核，不自动认定 Apple 违规。当前官方隐藏/未披露功能要求见 2.5.19，5.6 关注误导等开发者行为，2.3.1 涉及功能披露和准确描述：[Apple 指南](https://developer.apple.com/app-store/review/guidelines/)。
+独立顶层项，完整清单 24 项，schema 2.0 不变。本项依据源码线索提示人工复核，不自动认定 Apple 违规。当前官方隐藏/未披露功能要求见 2.5.19，5.6 关注误导等开发者行为，2.3.1 涉及功能披露和准确描述：[Apple 指南](https://developer.apple.com/app-store/review/guidelines/)。
 
 按可关联的语句、分支和辅助调用识别以下静态风险，避免全文件关键词共现判断：
 
@@ -151,7 +166,7 @@ Debug 分支必须结合可解析的 Release 构建条件判断；确认 Release
 - 完整扫描仅有明确旧版购买实现（如 SKPaymentQueue 提交付款）且无 StoreKit 2 证据为 FAIL；没有明确实现、只有导入/配置、不可读取的第三方封装或扫描不完整且无通过证据时为 NOT_VERIFIABLE。
 - 支持 Swift / Objective-C 混合工程中的 Swift 实现，不要求 Objective-C 直接出现 StoreKit 2 API；不推断二进制框架内部版本。
 
-保留文件、行号及 API 摘录，子项参与现有内购汇总。PASS 仅确认存在 StoreKit 2 API 使用，不验证购买成功、发货或完整交易流程。保持 23 项顶层清单及 schema 2.0，无网络请求、构建或运行。
+保留文件、行号及 API 摘录，子项参与现有内购汇总。PASS 仅确认存在 StoreKit 2 API 使用，不验证购买成功、发货或完整交易流程。保持 24 项顶层清单及 schema 2.0，无网络请求、构建或运行。
 
 ## A/B 冲突与购买入口
 

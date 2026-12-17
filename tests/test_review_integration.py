@@ -32,9 +32,9 @@ class ReviewIntegrationTests(unittest.TestCase):
 
     def check(self, report):
         self.assertEqual(report["schema_version"], "2.0")
-        self.assertEqual(len(RULE_ORDER), 23)
+        self.assertEqual(len(RULE_ORDER), 24)
         self.assertEqual(tuple(row["id"] for row in report["findings"]), RULE_ORDER)
-        self.assertEqual(sum(report["summary"].values()), 23)
+        self.assertEqual(sum(report["summary"].values()), 24)
         index = RULE_ORDER.index("REVIEW-001")+1
         row = report["findings"][index]
         self.assertEqual(row["id"], "REVIEW-002")

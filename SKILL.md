@@ -1,6 +1,6 @@
 ---
 name: ios-aside-review
-description: 用于目录结构不固定的 iOS A 面项目只读上架风险审计。适用于上架前检查、拒审排查、产品真实性与重复风险分析、批量展开代码行数复核、疑似无用代码、隐藏功能、StoreKit、WKWebView、权限、隐私与商店元数据检查，以及用户明确使用 $ios-aside-review 的场景。
+description: 用于目录结构不固定的 iOS A 面项目只读上架风险审计。适用于上架前检查、拒审排查、闪退与主动退出风险检查、产品真实性与重复风险分析、批量展开代码行数复核、疑似无用代码、隐藏功能、StoreKit、WKWebView、权限、隐私与商店元数据检查，以及用户明确使用 $ios-aside-review 的场景。
 ---
 
 # iOS A 面审核检查
@@ -11,7 +11,7 @@ description: 用于目录结构不固定的 iOS A 面项目只读上架风险审
 
 ## 版本与执行前更新
 
-当前发布版本为 `1.3.0`，安装版本以技能根目录 `VERSION` 为准，官方仓库为 `LiHiTao/aside_review`（公开）。每次使用本技能，必须先执行：
+当前发布版本为 `1.3.1`，安装版本以技能根目录 `VERSION` 为准，官方仓库为 `LiHiTao/aside_review`（公开）。每次使用本技能，必须先执行：
 
 ```bash
 python3 scripts/update_skill.py --check
@@ -113,7 +113,7 @@ IAP 提交状态默认要求 `submit_for_review: true`。明确为 `false` 或�
 - 完整扫描仅有明确旧版购买实现（如 SKPaymentQueue 提交付款）且无 StoreKit 2 证据为 FAIL；没有明确实现、只有导入/配置、不可读取的第三方封装或扫描不完整且无通过证据时为 NOT_VERIFIABLE。
 - 支持 Swift / Objective-C 混合工程中的 Swift 实现，不要求 Objective-C 直接出现 StoreKit 2 API；不推断二进制框架内部版本。
 
-保留文件、行号及 API 摘录，子项参与现有内购汇总。PASS 仅确认存在 StoreKit 2 API 使用，不验证购买成功、发货或完整交易流程。保持 23 项顶层清单及 schema 2.0，无网络请求、构建或运行。
+保留文件、行号及 API 摘录，子项参与现有内购汇总。PASS 仅确认存在 StoreKit 2 API 使用，不验证购买成功、发货或完整交易流程。保持 24 项顶层清单及 schema 2.0，无网络请求、构建或运行。
 
 ## WKWebView 使用检查（LEGAL-001，简化标准）
 
@@ -125,7 +125,7 @@ IAP 提交状态默认要求 `submit_for_review: true`。明确为 `false` 或�
 - 完整扫描无 WKWebView 证据为 FAIL；有 WKWebView 但无法关联加载调用为 NOT_VERIFIABLE；读取不完整且缺少通过证据时为 NOT_VERIFIABLE。
 - 不再判断协议外跳、Safari 或多入口混用。工程任意页面的 WKWebView 加载均可满足本项。
 
-不请求协议 URL，不检查部署或真机效果。PASS 仅证明工程存在 WKWebView 加载实现，不证明隐私协议、用户协议已接入，也不证明该方法实际执行。GitHub 更新检查独立保留。报告名称改为“WKWebView 使用（简化）”，保留 LEGAL-001、23 项清单及 schema 2.0，输出工程级证据，不伪造两类协议入口明细。
+不请求协议 URL，不检查部署或真机效果。PASS 仅证明工程存在 WKWebView 加载实现，不证明隐私协议、用户协议已接入，也不证明该方法实际执行。GitHub 更新检查独立保留。报告名称改为“WKWebView 使用（简化）”，保留 LEGAL-001、24 项清单及 schema 2.0，输出工程级证据，不伪造两类协议入口明细。
 
 ## A 面有效代码行数（CODE-001）
 
@@ -151,7 +151,7 @@ PDF 完整清单显示状态、有效行数、文件数和门槛。内部证据�
 
 ## 疑似无用代码与批量展开（CODE-002）
 
-完整清单 23 项，schema 2.0。只读源码扫描，与 CODE-001 使用同一 A 面范围、排除规则及有效物理行定义。
+完整清单 24 项，schema 2.0。只读源码扫描，与 CODE-001 使用同一 A 面范围、排除规则及有效物理行定义。
 
 采用保守的静态候选规则：检测带明确函数体的 Swift private/fileprivate 函数是否缺少函数体之外的引用。自身递归不作为外部使用；其它位置的同名引用保留该候选，避免借用名字判断“确定无用”。代理、协议实现、override、动态调用、@objc/@IBAction/@IBOutlet、Objective-C 运行时相关实现不据此认定无用。源码字符串、selector、storyboard/配置中的明确名称引用可保留候选，注释不作为引用。
 
@@ -169,7 +169,7 @@ PDF 完整清单显示状态、有效行数、文件数和门槛。内部证据�
 
 ## A 面源码文件数（CODE-003）
 
-默认要求源码文件数严格大于 20：20 个 FAIL，21 个 PASS。作为独立顶层项，完整清单为 23 项，schema 2.0 不变。这是项目自定数量要求，不是 Apple 审核标准。
+默认要求源码文件数严格大于 20：20 个 FAIL，21 个 PASS。作为独立顶层项，完整清单为 24 项，schema 2.0 不变。这是项目自定数量要求，不是 Apple 审核标准。
 
 复用 CODE-001 的 A 面范围、源码扩展名及排除规则。只统计具有至少一行有效代码的源码文件；空文件、纯注释文件、图片、storyboard、配置、文档、测试、第三方、B 面及生成文件不计入。同一文件仅计一次，范围重叠不重复计算。
 
@@ -185,9 +185,20 @@ PDF 显示有效源码文件数和要求；按需 JSON/Markdown 保留已计文�
 
 使用 `--no-compare-gitlab` 时，报告显示本次已关闭比对，该项不参与图标入库判定。默认比对按正常审计结果参与入库判定。对使用非标准目录存放的第三方代码，用 `code_line_excluded_paths` 或 `ignored_paths` 指定路径。
 
+## 闪退与主动退出风险（CRASH-001）
+
+在 `CODE-004` 后默认执行，沿用 `CODE-001` 的 A 面源码范围和排除规则。检查 Swift、Objective-C、Objective-C++、C 和 C++ 源码，不构建或运行应用，不接入监控 SDK，不新增网络请求。
+
+- `FAIL` 表示发现明确终止当前进程的调用。即使 `exit(0)` 位于 `UIAlertAction` 的用户确认回调内，也应报告并建议改为取消、重试或返回安全页面。
+- `WARN` 提示核实 Swift 的 `fatalError`、`try!`、`as!`、强制解包或 Objective-C 显式抛异常等风险。复核时应说明哪些输入或路径可能触发。
+- 编译条件不明的命中、源码读取不完整或无可扫描源码标为 `NOT_VERIFIABLE`。可确认仅用于调试的代码不计入。
+- `PASS` 只表示扫描完整且未命中覆盖的模式。真实闪退需结合对应构建的崩溃日志和复现步骤确认。
+
+同一工程按 `FAIL > WARN > NOT_VERIFIABLE > PASS` 汇总。按需输出的证据保留相对路径、行号和摘录。详见 [规则参考](references/rules.md#闪退与主动退出风险crash-001)。
+
 ## 5.6 隐藏功能与展示真实性风险（REVIEW-001）
 
-独立顶层项，完整清单 23 项，schema 2.0 不变。本项依据源码线索提示人工复核，不自动认定 Apple 违规。当前官方隐藏/未披露功能要求见 2.5.19，5.6 关注误导等开发者行为，2.3.1 涉及功能披露和准确描述：[Apple 指南](https://developer.apple.com/app-store/review/guidelines/)。
+独立顶层项，完整清单 24 项，schema 2.0 不变。本项依据源码线索提示人工复核，不自动认定 Apple 违规。当前官方隐藏/未披露功能要求见 2.5.19，5.6 关注误导等开发者行为，2.3.1 涉及功能披露和准确描述：[Apple 指南](https://developer.apple.com/app-store/review/guidelines/)。
 
 按可关联的语句、分支和辅助调用识别以下静态风险，避免全文件关键词共现判断：
 
